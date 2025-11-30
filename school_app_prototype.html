@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>School App Prototype</title>
+  <style>
+    :root{--accent:#2563eb;--muted:#6b7280;--card:#ffffff;--bg:#f3f4f6}
+    *{box-sizing:border-box;font-family:Arial, sans-serif}
+    body{margin:0;background:var(--bg);color:#111}
+    header{background:linear-gradient(90deg,#0ea5e9, #2563eb);color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between}
+    header h1{font-size:18px;margin:0}
+    .container{max-width:1100px;margin:18px auto;padding:12px}
+    .grid{display:grid;grid-template-columns:300px 1fr;gap:14px}
+    .card{background:var(--card);border-radius:10px;padding:12px;box-shadow:0 6px 18px rgba(15,23,42,0.06)}
+    nav .menu{display:flex;flex-direction:column;gap:8px}
+    .btn{display:inline-block;padding:8px 12px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;cursor:pointer;border:none}
+    .muted{color:var(--muted);font-size:13px}
+    input,select,textarea{width:100%;padding:8px;border-radius:6px;border:1px solid #e5e7eb;margin-top:6px}
+    .student-row{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;cursor:pointer}
+    .student-row:hover{background:#f8fafc}
+    .avatar{width:44px;height:44px;border-radius:8px;background:#eef2ff;display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--accent)}
+    .topbar{display:flex;gap:8px;align-items:center}
+    .tabs{display:flex;gap:6px;flex-wrap:wrap}
+    .tab{padding:8px 10px;border-radius:8px;background:#fff;border:1px solid #e6eefb;cursor:pointer}
+    .tab.active{background:var(--accent);color:#fff;border-color:transparent}
+    .flex{display:flex;gap:10px;align-items:center}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;text-align:left;border-bottom:1px solid #f1f5f9}
+    .small{font-size:13px}
+    .notice{background:#fffbe6;border-left:4px solid #f59e0b;padding:10px;border-radius:6px}
+    .center{display:flex;align-items:center;justify-content:center}
+    @media(max-width:800px){.grid{grid-template-columns:1fr}nav{order:2}.mobile-hide{display:none}}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>School App - Prototype</h1>
+    <div class="topbar">
+      <div class="muted">Role: Admin</div>
+      <button class="btn" id="exportBtn">Export Data</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="grid">
+      <aside class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <strong>Classes</strong>
+          <select id="classFilter">
+            <!-- filled by JS -->
+          </select>
+        </div>
+
+        <div class="menu" id="leftMenu">
+          <div class="tab active" data-view="students">Students</div>
+          <div class="tab" data-view="attendance">Attendance</div>
+          <div class="tab" data-view="timetable">Timetable</div>
+          <div class="tab" data-view="materials">Study Materials</div>
+          <div class="tab" data-view="announcements">Announcements</div>
+        </div>
+
+        <hr style="margin:12px 0">
+        <div>
+          <strong>Quick Actions</strong>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" id="addStudentBtn">+ Add Student</button>
+            <button class="btn" id="markTodayBtn">Mark Today's Attendance</button>
+          </div>
+        </div>
+      </aside>
+
+      <main>
+        <section id="viewArea" class="card">
+          <!-- dynamic content -->
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <template id="studentsView">
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h2 style="margin:0">Students</h2>
+        <input id="searchStudent" placeholder="Search name or roll..." />
+      </div>
+      <div id="studentsList" style="display:flex;flex-direction:column;gap:6px;max-height:520px;overflow:auto"></div>
+    </div>
+  </template>
+
+  <template id="attendanceView">
+    <div>
+      <h2 style="margin-top:0">Attendance</h2>
+      <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center">
+        <input type="date" id="attDate" />
+        <select id="attClass"></select>
+        <button class="btn" id="loadAtt">Load</button>
+        <button class="btn" id="saveAtt">Save</button>
+      </div>
+      <div id="attendanceTableArea"></div>
+    </div>
+  </template>
+
+  <template id="timetableView">
+    <div>
+      <h2 style="margin-top:0">Timetable</h2>
+      <div id="timetableArea"></div>
+    </div>
+  </template>
+
+  <template id="materialsView">
+    <div>
+      <h2 style="margin-top:0">Study Materials (sample)</h2>
+      <div id="materialsArea"></div>
+    </div>
+  </template>
+
+  <template id="annView">
+    <div>
+      <h2 style="margin-top:0">Announcements</h2>
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <input id="annTitle" placeholder="Title" />
+        <button class="btn" id="postAnn">Post</button>
+      </div>
+      <div id="annList"></div>
+    </div>
+  </template>
+
+  <script>
+    // Sample data
+    const SAMPLE = {
+      classes: ['6-A','7-A','8-B'],
+      students: [
+        {studentId:'S2025-001',firstName:'Ravi',lastName:'Kumar',class:'7-A',rollNo:12,dob:'2012-07-15'},
+        {studentId:'S2025-002',firstName:'Anita',lastName:'Singh',class:'7-A',rollNo:13,dob:'2011-09-21'},
+        {studentId:'S2025-003',firstName:'Ketan',lastName:'Patel',class:'6-A',rollNo:5,dob:'2013-02-11'},
+        {studentId:'S2025-004',firstName:'Meera',lastName:'Desai',class:'8-B',rollNo:3,dob:'2011-11-02'}
+      ],
+      timetable: [
+        {class:'7-A',day:'Monday',periods:[{p:1,subject:'Math',teacher:'Meera'},{p:2,subject:'Science',teacher:'Rajesh'}]},
+        {class:'7-A',day:'Tuesday',periods:[{p:1,subject:'English',teacher:'Anita'},{p:2,subject:'Math',teacher:'Meera'}]},
+      ],
+      materials:[
+        {id:'MAT-001',title:'Math Chapter 4 - Notes',class:'7-A',uploadedBy:'Meera',fileUrl:'#'},
+      ],
+      announcements:[{id:1,title:'Diwali Vacation on 12 Nov',date:'2025-11-01'}],
+      attendance: {} // keyed by date+'|'+class
+    };
+
+    // persistence in localStorage
+    function loadData(){
+      const raw = localStorage.getItem('schoolData');
+      if(raw) return JSON.parse(raw);
+      localStorage.setItem('schoolData', JSON.stringify(SAMPLE));
+      return JSON.parse(localStorage.getItem('schoolData'));
+    }
+    function saveData(data){localStorage.setItem('schoolData', JSON.stringify(data));}
+
+    let DB = loadData();
+
+    // UI helpers
+    const viewArea = document.getElementById('viewArea');
+    const tabs = Array.from(document.querySelectorAll('.tab'));
+    const classFilter = document.getElementById('classFilter');
+
+    function populateClassFilter(){
+      classFilter.innerHTML = '';
+      DB.classes.forEach(c=>{const opt=document.createElement('option');opt.value=c;opt.textContent=c;classFilter.appendChild(opt)});
+      // also fill attendance class select later
+    }
+
+    function setActiveTab(name){
+      tabs.forEach(t=>t.classList.toggle('active', t.dataset.view===name));
+      renderView(name);
+    }
+
+    tabs.forEach(t=>t.addEventListener('click',()=>setActiveTab(t.dataset.view)));
+
+    // Render views
+    function renderView(view){
+      viewArea.innerHTML = '';
+      const tpl = document.getElementById(view+'View');
+      if(!tpl) return viewArea.innerHTML='<div>Coming soon</div>';
+      const clone = tpl.content.cloneNode(true);
+      viewArea.appendChild(clone);
+
+      if(view==='students') initStudentsView();
+      if(view==='attendance') initAttendanceView();
+      if(view==='timetable') initTimetableView();
+      if(view==='materials') initMaterialsView();
+      if(view==='announcements') initAnnouncementsView();
+    }
+
+    // Students view
+    function initStudentsView(){
+      const list = document.getElementById('studentsList');
+      const search = document.getElementById('searchStudent');
+      function render(){
+        const cls = classFilter.value;
+        const q = search.value.toLowerCase();
+        list.innerHTML = '';
+        DB.students.filter(s=>s.class===cls).filter(s=> (s.firstName+ ' '+ s.lastName + ' ' + s.rollNo).toLowerCase().includes(q)).forEach(s=>{
+          const r = document.createElement('div');r.className='student-row';
+          r.innerHTML = `<div class="avatar">${(s.firstName[0]||'A')}${(s.lastName[0]||'')}</div>
+                         <div style="flex:1"><strong>${s.firstName} ${s.lastName}</strong><div class="small muted">Class ${s.class} • Roll ${s.rollNo}</div></div>
+                         <div style="display:flex;gap:6px"><button class="btn" data-id="${s.studentId}">View</button></div>`;
+          list.appendChild(r);
+          r.querySelector('button').addEventListener('click',()=>showStudentDetail(s.studentId));
+        });
+      }
+      search.addEventListener('input',render);
+      classFilter.addEventListener('change',render);
+      render();
+    }
+
+    function showStudentDetail(id){
+      const s = DB.students.find(x=>x.studentId===id);
+      if(!s) return alert('Student not found');
+      viewArea.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><h2>Student: ${s.firstName} ${s.lastName}</h2><button class="btn" id="backBtn">Back</button></div>
+      <div style="display:grid;grid-template-columns:1fr 2fr;gap:12px;margin-top:12px">
+        <div class="card"><div class="center" style="flex-direction:column"><div class="avatar" style="width:96px;height:96px;border-radius:12px;font-size:28px">${s.firstName[0]}</div>
+        <div style="margin-top:8px"><strong>${s.firstName} ${s.lastName}</strong></div>
+        <div class="muted">Class ${s.class} • Roll ${s.rollNo}</div></div></div>
+        <div class="card">
+          <h3>Details</h3>
+          <table><tr><th>DOB</th><td>${s.dob || '-'}</td></tr>
+          <tr><th>Student ID</th><td>${s.studentId}</td></tr>
+          </table>
+          <div style="margin-top:10px"><button class="btn" id="editBtn">Edit</button></div>
+        </div>
+      </div>`;
+      document.getElementById('backBtn').addEventListener('click',()=>renderView('students'));
+      document.getElementById('editBtn').addEventListener('click',()=>editStudentForm(s));
+    }
+
+    function editStudentForm(s){
+      viewArea.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><h2>Edit ${s.firstName} ${s.lastName}</h2><button class="btn" id="cancelEdit">Cancel</button></div>
+      <div class="card" style="margin-top:12px"><label>First name<input id="efn" value="${s.firstName}"></label>
+      <label>Last name<input id="eln" value="${s.lastName}"></label>
+      <label>Class<select id="ecls"></select></label>
+      <label>Roll No<input id="erol" value="${s.rollNo}" type="number"></label>
+      <div style="margin-top:10px"><button class="btn" id="saveEdit">Save</button></div></div>`;
+      const sel=document.getElementById('ecls');DB.classes.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;if(c===s.class)o.selected=true;sel.appendChild(o)});
+      document.getElementById('cancelEdit').addEventListener('click',()=>showStudentDetail(s.studentId));
+      document.getElementById('saveEdit').addEventListener('click',()=>{
+        s.firstName=document.getElementById('efn').value;
+        s.lastName=document.getElementById('eln').value;
+        s.class=document.getElementById('ecls').value;
+        s.rollNo=Number(document.getElementById('erol').value);
+        saveData(DB);alert('Saved');showStudentDetail(s.studentId);
+      });
+    }
+
+    // Add student
+    document.getElementById('addStudentBtn').addEventListener('click',()=>{
+      viewArea.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><h2>Add Student</h2><button class="btn" id="cancelAdd">Cancel</button></div>
+      <div class="card" style="margin-top:12px"><label>First name<input id="afn"></label>
+      <label>Last name<input id="aln"></label>
+      <label>Class<select id="acls"></select></label>
+      <label>Roll No<input id="aroll" type="number"></label>
+      <div style="margin-top:10px"><button class="btn" id="saveAdd">Create</button></div></div>`;
+      const sel=document.getElementById('acls');DB.classes.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;sel.appendChild(o)});
+      document.getElementById('cancelAdd').addEventListener('click',()=>renderView('students'));
+      document.getElementById('saveAdd').addEventListener('click',()=>{
+        const id = 'S' + Date.now();
+        DB.students.push({studentId:id,firstName:document.getElementById('afn').value,lastName:document.getElementById('aln').value,class:document.getElementById('acls').value,rollNo:Number(document.getElementById('aroll').value)});
+        saveData(DB);alert('Student Created');renderView('students');
+      });
+    });
+
+    // Attendance view
+    function initAttendanceView(){
+      const dateInp = document.getElementById('attDate');
+      const clsSel = document.getElementById('attClass');
+      const today = new Date().toISOString().slice(0,10);
+      dateInp.value = today;
+      DB.classes.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;clsSel.appendChild(o)});
+      document.getElementById('loadAtt').addEventListener('click',loadAttendance);
+      document.getElementById('saveAtt').addEventListener('click',saveAttendance);
+      loadAttendance();
+    }
+
+    function loadAttendance(){
+      const d = document.getElementById('attDate').value; const cls=document.getElementById('attClass').value;
+      const key = d+'|'+cls; const area = document.getElementById('attendanceTableArea'); area.innerHTML='';
+      const students = DB.students.filter(s=>s.class===cls);
+      const existing = DB.attendance[key] || {};
+      const table = document.createElement('table');
+      table.innerHTML = '<thead><tr><th>Roll</th><th>Name</th><th>Status</th></tr></thead>';
+      const tbody = document.createElement('tbody');
+      students.forEach(s=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${s.rollNo}</td><td>${s.firstName} ${s.lastName}</td><td><select data-id="${s.studentId}"><option value="present">Present</option><option value="absent">Absent</option><option value="leave">Leave</option></select></td>`;
+        tbody.appendChild(tr);
+        const sel = tr.querySelector('select'); sel.value = existing[s.studentId] || 'present';
+      });
+      table.appendChild(tbody); area.appendChild(table);
+    }
+
+    function saveAttendance(){
+      const d = document.getElementById('attDate').value; const cls=document.getElementById('attClass').value; const key = d+'|'+cls;
+      const selects = Array.from(document.querySelectorAll('#attendanceTableArea select'));
+      const rec = {};
+      selects.forEach(s=>{rec[s.dataset.id]=s.value});
+      DB.attendance[key]=rec; saveData(DB);alert('Attendance saved for '+d+' • '+cls);
+    }
+
+    // Timetable
+    function initTimetableView(){
+      const area = document.getElementById('timetableArea'); area.innerHTML='';
+      DB.timetable.forEach(t=>{
+        const card = document.createElement('div'); card.className='card'; card.style.marginBottom='8px';
+        card.innerHTML = `<strong>${t.class} — ${t.day}</strong><div class="small muted" style="margin-top:6px">`+ t.periods.map(p=>`P${p.p}: ${p.subject} (${p.teacher})`).join('<br>') +'</div>';
+        area.appendChild(card);
+      });
+    }
+
+    function initMaterialsView(){
+      const area = document.getElementById('materialsArea'); area.innerHTML='';
+      DB.materials.forEach(m=>{const d=document.createElement('div');d.className='card';d.style.marginBottom='8px';d.innerHTML=`<strong>${m.title}</strong><div class="muted small">Class ${m.class} • By ${m.uploadedBy}</div><div style="margin-top:6px"><a href="${m.fileUrl}">Open</a></div>`;area.appendChild(d)});
+    }
+
+    function initAnnouncementsView(){
+      const list = document.getElementById('annList'); const post = document.getElementById('postAnn'); const title = document.getElementById('annTitle');
+      function render(){list.innerHTML='';DB.announcements.slice().reverse().forEach(a=>{const d=document.createElement('div');d.className='notice';d.style.marginTop='8px';d.innerHTML=`<strong>${a.title}</strong><div class="muted small">${a.date}</div>`;list.appendChild(d)});} 
+      render(); post.addEventListener('click',()=>{if(!title.value) return alert('Title required');DB.announcements.push({id:Date.now(),title:title.value,date:new Date().toISOString().slice(0,10)});saveData(DB);title.value='';render();});
+    }
+
+    // initial setup
+    populateClassFilter(); setActiveTab('students');
+
+    // export
+    document.getElementById('exportBtn').addEventListener('click',()=>{
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(DB,null,2));
+      const a = document.createElement('a'); a.href=dataStr; a.download='school-data.json'; a.click();
+    });
+
+    // mark today quick
+    document.getElementById('markTodayBtn').addEventListener('click',()=>{setActiveTab('attendance'); setTimeout(()=>{document.getElementById('attDate').value=new Date().toISOString().slice(0,10);document.getElementById('attClass').value=classFilter.value;document.getElementById('loadAtt').click()},120)});
+
+  </script>
+</body>
+</html>
